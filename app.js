@@ -627,6 +627,30 @@
   $('s-night-start').addEventListener('change', onTimeChange);
   $('s-night-end').addEventListener('change', onTimeChange);
 
+  /* ================= 自动更新 ================= */
+  // iOS 主屏幕网页缓存很顽固：发现新版本时换一个带 ?v= 的新网址加载，绕开旧缓存
+  var VERSION = window.APP_VERSION || '0';
+  var pendingVersion = null;
+
+  function canReloadNow() {
+    return timer.state === 'idle' && !alarmStart && !drag && hasClass($('settings'), 'hidden');
+  }
+  function goVersion(v) {
+    var key = 'antou.update.' + v;
+    var last = parseInt(localStorage.getItem(key) || '0', 10);
+    if (Date.now() - last < 60 * MIN) return; // 一小时内只尝试一次，避免反复刷新
+    try { localStorage.setItem(key, String(Date.now())); } catch (e) { /* 忽略 */ }
+    location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+  }
+  function checkVersion() {
+    getJSON('version.json?t=' + Date.now()).then(function (d) {
+      if (!d || !d.v || String(d.v) === VERSION) return;
+      if (canReloadNow()) goVersion(String(d.v));
+      else pendingVersion = String(d.v); // 计时中或设置中，等空闲了再更新
+    }).catch(function () { /* 离线时忽略 */ });
+  }
+  setInterval(checkVersion, 30 * MIN);
+
   /* ================= 主循环 ================= */
   var startedAt = Date.now();
 
@@ -644,6 +668,7 @@
       location.reload();
       return;
     }
+    if (pendingVersion && canReloadNow()) { goVersion(pendingVersion); pendingVersion = null; }
     setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
   }
 
@@ -653,6 +678,7 @@
       lastDateKey = '';
       var cached = load(KEY_WEATHER, null);
       if (!cached || Date.now() - cached.at > 15 * MIN) fetchWeather();
+      checkVersion();
     }
   });
 
@@ -663,6 +689,7 @@
   renderTimer();
   scheduleWeather();
   resolvePlaceName();
+  checkVersion();
   tick();
   // 字体加载完成后再量一次
   setTimeout(layout, 300);
