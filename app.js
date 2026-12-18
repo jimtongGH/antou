@@ -43,14 +43,21 @@
   clockEl.innerHTML = '<span id="clock-t">00:00</span>';
   var clockText = $('clock-t');
 
+  // 横竖屏判断和 CSS 用同一个条件，避免转屏过程中两边不一致
+  var portraitQuery = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
+  function isPortrait() {
+    return portraitQuery ? portraitQuery.matches : window.innerHeight > window.innerWidth;
+  }
+
   function layout() {
     var left = $('left');
-    var portrait = window.innerHeight > window.innerWidth;
+    var portrait = isPortrait();
     var night = hasClass(document.body, 'night');
     var cs = window.getComputedStyle(left);
     var w = left.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     var h = portrait ? window.innerHeight * 0.42 : left.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     if (night) h = left.clientHeight * 0.9;
+    if (!(w > 80) || !(h > 80)) return; // 页面还没排好（启动或转屏途中），等下一次检查
 
     // 用 100px 量出“00:00”的宽度，再按可用宽度换算字号
     var saved = clockText.textContent;
@@ -58,6 +65,7 @@
     clockEl.style.fontSize = '100px';
     var ratio = clockText.offsetWidth / 100;
     clockText.textContent = saved;
+    if (!(ratio > 0)) return;
 
     var clockSize = (w * 0.985) / ratio;
     var base = w / (portrait ? 16 : 13);
@@ -84,17 +92,36 @@
   function layoutDial() {
     var wrap = $('dial-wrap');
     var dial = $('dial');
-    var size = Math.max(60, Math.min(wrap.clientWidth, wrap.clientHeight));
+    var ww = wrap.clientWidth, wh = wrap.clientHeight;
+    if (!(ww > 20) || !(wh > 20)) return;
+    var size = Math.min(ww, wh);
     dial.style.width = size + 'px';
     dial.style.height = size + 'px';
-    dial.style.left = (wrap.clientWidth - size) / 2 + 'px';
-    dial.style.top = (wrap.clientHeight - size) / 2 + 'px';
+    dial.style.left = (ww - size) / 2 + 'px';
+    dial.style.top = (wh - size) / 2 + 'px';
   }
 
-  var layoutTimer = null;
-  function relayoutSoon() { clearTimeout(layoutTimer); layoutTimer = setTimeout(layout, 120); }
+  // iOS 12 转屏和启动时尺寸会晚一点才稳定：除了事件，再每秒比对一次实际尺寸，变了就重排
+  var lastSizeKey = '';
+  function sizeKey() {
+    var left = $('left'), wrap = $('dial-wrap');
+    return [window.innerWidth, window.innerHeight, isPortrait(), left.clientWidth, left.clientHeight,
+            wrap.clientWidth, wrap.clientHeight, document.body.className].join(',');
+  }
+  function layoutIfChanged() {
+    var key = sizeKey();
+    if (key === lastSizeKey) return;
+    layout();
+    lastSizeKey = sizeKey(); // 重排本身可能改变尺寸，以重排后的为准
+  }
+  function relayoutSoon() {
+    lastSizeKey = '';
+    [50, 300, 800, 1500].forEach(function (ms) { setTimeout(layoutIfChanged, ms); });
+  }
   window.addEventListener('resize', relayoutSoon);
   window.addEventListener('orientationchange', relayoutSoon);
+  window.addEventListener('load', relayoutSoon);
+  window.addEventListener('pageshow', relayoutSoon);
 
   /* ================= 时钟、日期、农历、日出日落 ================= */
   var lastDateKey = '';
@@ -658,6 +685,7 @@
     var now = new Date();
     renderClock(now);
     applyAppearance(now);
+    layoutIfChanged();
     if (timer.state !== 'idle') renderTimer();
     checkTimerDone();
 
@@ -691,6 +719,5 @@
   resolvePlaceName();
   checkVersion();
   tick();
-  // 字体加载完成后再量一次
-  setTimeout(layout, 300);
+  relayoutSoon();
 })();
