@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>案头</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="案头">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  body {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    color: #f2f2f2;
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+  button { touch-action: manipulation; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input { font: inherit; }
+  .dim { color: #8c8c8c; }
+  .hidden { display: none !important; }
+
+  /* ---------- 布局：横屏左右分栏，竖屏上下堆叠 ---------- */
+  #app {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    padding: 24px 22px 14px; /* 顶部给透明状态栏留位置 */
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-flex-direction: row; flex-direction: row;
+  }
+  #left {
+    -webkit-flex: 1.45; flex: 1.45;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-justify-content: center; justify-content: center;
+    padding-right: 18px;
+    min-width: 0;
+  }
+  #right {
+    -webkit-flex: 1; flex: 1;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    min-width: 0;
+  }
+  @media (orientation: portrait) {
+    #app { -webkit-flex-direction: column; flex-direction: column; padding: 30px 18px 18px; }
+    #left { -webkit-flex: none; flex: none; padding: 26px 0 26px; padding-right: 0; }
+    #right { -webkit-flex: 1; flex: 1; }
+  }
+
+  /* ---------- 时钟和日期 ---------- */
+  #clock {
+    font-weight: 200; line-height: 0.9; letter-spacing: -0.02em; white-space: nowrap;
+    font-size: 20vw;
+  }
+  #clock .sec { font-size: 0.22em; font-weight: 300; color: #777; letter-spacing: 0; margin-left: 0.15em; }
+  @media (orientation: portrait) { #clock { font-size: 28vw; text-align: center; } }
+  #date { font-size: 4.2vw; margin-top: 2.6vh; font-weight: 400; }
+  #lunar { font-size: 2.9vw; margin-top: 1.4vh; color: #9a9a9a; }
+  #event { font-size: 2.9vw; margin-top: 0.8vh; color: #d9a35b; }
+  @media (orientation: portrait) {
+    #date, #lunar, #event { text-align: center; }
+    #date { font-size: 6vw; }
+    #lunar, #event { font-size: 4.3vw; }
+  }
+
+  /* ---------- 卡片 ---------- */
+  .card {
+    background: #111; border-radius: 18px; padding: 14px 16px;
+    position: relative; overflow: hidden;
+  }
+  #weather { margin-bottom: 12px; }
+  #timer { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex;
+           -webkit-flex-direction: column; flex-direction: column; }
+
+  /* 天气 */
+  .w-main { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .w-icon { width: 54px; height: 54px; margin-right: 12px; -webkit-flex: none; flex: none; }
+  .w-temp { font-size: 42px; font-weight: 300; line-height: 1; }
+  .w-desc { font-size: 15px; margin-top: 4px; }
+  .w-sub { font-size: 13px; margin-top: 10px; line-height: 1.5; }
+  .w-place { font-size: 12px; position: absolute; top: 12px; right: 16px; color: #6d6d6d; }
+  .w-empty { font-size: 15px; color: #8c8c8c; padding: 18px 0; text-align: center; }
+
+  /* 计时器 */
+  .t-title { font-size: 13px; color: #6d6d6d; }
+  .t-display {
+    font-size: 48px; font-weight: 200; text-align: center; line-height: 1.1;
+    margin: 4px 0 6px;
+  }
+  .t-row { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center;
+           -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+  .chip {
+    padding: 6px 0; width: 44px; margin: 3px; border-radius: 14px;
+    background: #222; font-size: 14px; text-align: center;
+  }
+  .chip:active, .btn:active { background: #333; }
+  .btn {
+    -webkit-flex: 1; flex: 1; margin: 4px; padding: 10px 0; border-radius: 14px;
+    background: #222; font-size: 16px; text-align: center;
+  }
+  .btn.primary { background: #d9a35b; color: #000; }
+  .btn.primary:active { background: #b8874a; }
+  .t-actions { display: -webkit-flex; display: flex; margin-top: auto; }
+  #timer.running .t-display { font-size: 64px; margin: auto 0; color: #d9a35b; }
+  #timer.paused .t-display { color: #8c8c8c; }
+
+  /* 小屏横屏（6 Plus 横屏 736×414）稍微收紧 */
+  @media (orientation: landscape) and (max-height: 430px) {
+    .card { padding: 10px 14px; border-radius: 16px; }
+    #weather { margin-bottom: 10px; }
+    .w-icon { width: 42px; height: 42px; }
+    .w-temp { font-size: 34px; }
+    .w-desc { font-size: 13px; margin-top: 2px; }
+    .w-sub { font-size: 12px; margin-top: 6px; }
+    .t-display { font-size: 38px; margin: 0 0 2px; }
+    #timer.running .t-display { font-size: 56px; }
+    .chip { padding: 4px 0; width: 40px; margin: 2px; font-size: 13px; }
+    .btn { padding: 8px 0; margin: 3px; font-size: 15px; }
+  }
+
+  /* ---------- 设置按钮和面板 ---------- */
+  #gear {
+    position: absolute; left: 6px; top: 20px; width: 40px; height: 40px;
+    opacity: 0.35; z-index: 5;
+  }
+  #gear svg { width: 20px; height: 20px; }
+  #settings {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: rgba(0,0,0,0.92); overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 34px 24px 30px;
+  }
+  .s-box { max-width: 520px; margin: 0 auto; }
+  .s-box h2 { font-size: 22px; font-weight: 500; margin-bottom: 18px; }
+  .s-sec { background: #151515; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .s-label { font-size: 13px; color: #8c8c8c; margin-bottom: 8px; }
+  .s-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 8px; }
+  .s-row > * { margin-right: 8px; }
+  .s-input {
+    -webkit-flex: 1; flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid #333; background: #000; color: #f2f2f2; -webkit-appearance: none;
+    font-size: 16px; /* 小于 16px 时 iOS 会自动放大页面 */
+  }
+  .s-btn { padding: 9px 14px; border-radius: 10px; background: #2a2a2a; white-space: nowrap; }
+  .s-btn.primary { background: #d9a35b; color: #000; }
+  .s-results button { display: block; width: 100%; text-align: left; padding: 10px 4px; border-bottom: 1px solid #222; }
+  .s-results small { color: #777; margin-left: 6px; }
+  .s-time { width: 110px; -webkit-flex: none; flex: none; }
+  .s-note { font-size: 12px; color: #6d6d6d; margin-top: 8px; line-height: 1.5; }
+  .switch { width: 50px; height: 30px; border-radius: 15px; background: #333; position: relative; -webkit-flex: none; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: #fff; -webkit-transition: left .2s; transition: left .2s; }
+  .switch.on { background: #d9a35b; }
+  .switch.on::after { left: 23px; }
+
+  /* ---------- 计时结束 ---------- */
+  #alarm {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+    -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+    background: #d9a35b; color: #000;
+    -webkit-animation: flash 1s steps(1) infinite; animation: flash 1s steps(1) infinite;
+  }
+  #alarm .a-title { font-size: 15vmin; font-weight: 600; }
+  #alarm .a-over { font-size: 7vmin; margin-top: 2vmin; font-weight: 300; }
+  #alarm .a-hint { font-size: 4vmin; margin-top: 6vmin; opacity: 0.7; }
+  @-webkit-keyframes flash { 0% { background: #d9a35b; } 50% { background: #7a5520; } }
+  @keyframes flash { 0% { background: #d9a35b; } 50% { background: #7a5520; } }
+
+  /* ---------- 夜间模式：只留暗色大时钟 ---------- */
+  body.night #right, body.night #gear, body.night #lunar, body.night #event { display: none; }
+  body.night.timer-on #right { display: -webkit-flex; display: flex; }
+  body.night.timer-on #weather { display: none; }
+  body.night #left { -webkit-align-items: center; align-items: center; padding-right: 0; }
+  body.night #clock, body.night #date, body.night .t-display { color: #7a4a2e; }
+  body.night #clock .sec { display: none; }
+  body.night #date { color: #5a3a26; }
+  body.night .card { background: #000; }
+  body.night #timer .t-title, body.night #timer .t-actions, body.night #timer .t-row { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <div id="clock">--:--</div>
+    <div id="date"></div>
+    <div id="lunar"></div>
+    <div id="event"></div>
+  </div>
+  <div id="right">
+    <div id="weather" class="card"><div class="w-empty">天气加载中…</div></div>
+    <div id="timer" class="card"></div>
+  </div>
+  <button id="gear" aria-label="设置">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</div>
+
+<div id="settings" class="hidden">
+  <div class="s-box">
+    <h2>设置</h2>
+    <div class="s-sec">
+      <div class="s-label">天气城市</div>
+      <div id="s-current" class="dim" style="font-size:15px">未设置</div>
+      <div class="s-row">
+        <input id="s-city" class="s-input" type="text" placeholder="输入城市名，如 杭州" autocomplete="off">
+        <button id="s-search" class="s-btn">搜索</button>
+      </div>
+      <div id="s-results" class="s-results"></div>
+      <div class="s-row"><button id="s-locate" class="s-btn">使用当前位置</button></div>
+    </div>
+    <div class="s-sec">
+      <div class="s-row" style="margin-top:0;-webkit-justify-content:space-between;justify-content:space-between">
+        <div>夜间模式</div>
+        <button id="s-night" class="switch" aria-label="夜间模式开关"></button>
+      </div>
+      <div class="s-row">
+        <span class="dim">从</span>
+        <input id="s-night-start" class="s-input s-time" type="time" value="22:00">
+        <span class="dim">到</span>
+        <input id="s-night-end" class="s-input s-time" type="time" value="07:00">
+      </div>
+      <div class="s-note">夜间只显示暗色时钟。夜间轻点屏幕，可以临时恢复一分钟。</div>
+    </div>
+    <div class="s-sec">
+      <div class="s-note" style="margin-top:0">
+        保持常亮：设置 → 显示与亮度 → 自动锁定 → 永不。<br>
+        防止误退出：设置 → 通用 → 辅助功能 → 引导式访问。<br>
+        计时器响铃需要关闭手机侧面的静音开关。
+      </div>
+    </div>
+    <div class="s-row"><button id="s-close" class="s-btn primary" style="-webkit-flex:1;flex:1">完成</button></div>
+  </div>
+</div>
+
+<div id="alarm" class="hidden">
+  <div class="a-title">时间到</div>
+  <div class="a-over" id="a-over">+0:00</div>
+  <div class="a-hint">轻点任意位置关闭</div>
+</div>
+
+<script src="lunar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
